@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>AI Image Recognition with TensorFlow.js</title>
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.10.0/dist/tf.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd"></script>
+  <style>
+    /* --- Background with image and overlay --- */
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background: linear-gradient(rgba(0, 0, 0, 0.7), rgba(0, 0, 0, 0.7)),
+                  url('https://images.unsplash.com/photo-1549924231-f129b911e442?ixlib=rb-4.0.3&auto=format&fit=crop&w=1950&q=80');
+      background-size: cover;
+      background-position: center;
+      height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+
+    /* --- Glass effect container --- */
+    #container {
+      background: rgba(255, 255, 255, 0.15);
+      backdrop-filter: blur(10px);
+      border-radius: 16px;
+      padding: 30px;
+      width: 90%;
+      max-width: 800px;
+      text-align: center;
+      box-shadow: 0 0 30px rgba(0, 0, 0, 0.3);
+      color: white;
+    }
+
+    h2 {
+      margin-bottom: 20px;
+      font-size: 28px;
+    }
+
+    input[type="file"] {
+      margin: 20px 0;
+      padding: 10px;
+      border: 2px dashed #ccc;
+      border-radius: 8px;
+      background-color: rgba(255, 255, 255, 0.3);
+      color: white;
+      cursor: pointer;
+      transition: background-color 0.3s ease;
+    }
+
+    input[type="file"]::file-selector-button {
+      padding: 8px 16px;
+      border: none;
+      background-color: #007bff;
+      color: white;
+      border-radius: 4px;
+      margin-right: 10px;
+      cursor: pointer;
+      transition: background-color 0.3s ease;
+    }
+
+    input[type="file"]:hover {
+      background-color: rgba(255, 255, 255, 0.5);
+    }
+
+    #loading {
+      font-weight: bold;
+      color: #00eaff;
+      display: none;
+      margin: 15px 0;
+    }
+
+    canvas {
+      width: 100%;
+      height: auto;
+      margin-top: 20px;
+      border-radius: 8px;
+      box-shadow: 0 0 10px rgba(0, 255, 255, 0.3);
+    }
+
+    #footer {
+      margin-top: 30px;
+      font-size: 14px;
+      color: #ccc;
+    }
+
+    @media (max-width: 600px) {
+      #container {
+        padding: 20px;
+      }
+
+      h2 {
+        font-size: 22px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="container">
+    <h2>🔍 AI Object Detection in Your Browser</h2>
+    <input type="file" accept="image/*" id="imageUpload" />
+    <div id="loading">🔄 Loading model & detecting objects...</div>
+    <canvas id="canvas"></canvas>
+    <div id="footer">⚡ Powered by TensorFlow.js + COCO-SSD</div>
+  </div>
+
+  <script>
+    let model;
+    const fileInput = document.getElementById("imageUpload");
+    const canvas = document.getElementById("canvas");
+    const ctx = canvas.getContext("2d");
+    const loading = document.getElementById("loading");
+
+    // Load the model
+    cocoSsd.load().then(loadedModel => {
+      model = loadedModel;
+      console.log("Model loaded.");
+    });
+
+    fileInput.addEventListener("change", event => {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = function () {
+        const img = new Image();
+        img.src = reader.result;
+
+        img.onload = async function () {
+          canvas.width = img.width;
+          canvas.height = img.height;
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+          ctx.drawImage(img, 0, 0);
+
+          loading.style.display = "block";
+
+          const predictions = await model.detect(img);
+          console.log(predictions);
+
+          predictions.forEach(pred => {
+            const [x, y, width, height] = pred.bbox;
+            ctx.strokeStyle = "#00eaff";
+            ctx.lineWidth = 2;
+            ctx.strokeRect(x, y, width, height);
+            ctx.font = "16px 'Segoe UI'";
+            ctx.fillStyle = "#00eaff";
+            ctx.fillText(
+              `${pred.class} (${(pred.score * 100).toFixed(1)}%)`,
+              x + 5,
+              y > 20 ? y - 5 : y + 20
+            );
+          });
+
+          loading.style.display = "none";
+        };
+      };
+      reader.readAsDataURL(file);
+    });
+  </script>
+</body>
+</html>
